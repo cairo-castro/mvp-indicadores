@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Indicadores EMSERH — Qualidade Hospitalar</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script src="dados-especialidades.js"></script>
+<script src="app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="estilos.css" rel="stylesheet">
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: { DEFAULT:'#2D5BFF', light:'#EEF2FF', dark:'#1A3FCC' },
+        surface: { DEFAULT:'#FFFFFF', alt:'#F0F2F8' },
+        page: '#F6F7FB',
+        bord: { DEFAULT:'#E2E5F0', light:'#ECEEF5' },
+        txt: { DEFAULT:'#1A1D2B', sec:'#6B7194', muted:'#9CA0B8' },
+        ok: { DEFAULT:'#0DAA6D', light:'#ECFDF5' },
+        warn: { DEFAULT:'#E5930B', light:'#FFF8EB' },
+        err: { DEFAULT:'#E5453B', light:'#FEF2F2' },
+        sidebar: '#1A1D2B',
+      },
+      fontFamily: {
+        sans: ['DM Sans', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
+      },
+      boxShadow: {
+        card: '0 1px 3px rgba(26,29,43,0.06), 0 1px 2px rgba(26,29,43,0.04)',
+        cardHover: '0 4px 12px rgba(26,29,43,0.08)',
+        lg: '0 8px 24px rgba(26,29,43,0.1)',
+      },
+    }
+  }
+}
+</script>
+</head>
+<body class="bg-page font-sans text-txt antialiased">
+
+<div x-data="app()" class="flex min-h-screen">
+
+  <!-- SIDEBAR -->
+  <aside class="w-64 bg-sidebar flex flex-col flex-shrink-0 min-h-screen">
+    <!-- Logo -->
+    <div class="p-5 pb-4 border-b border-white/[0.08]">
+      <div class="flex items-center gap-2.5 mb-4">
+        <div class="w-9 h-9 rounded-[10px] bg-gradient-to-br from-brand to-[#6C8CFF] flex items-center justify-center">
+          <svg class="w-[18px] h-[18px] text-white" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
+        </div>
+        <div>
+          <div class="text-[15px] font-bold text-white">Indicadores</div>
+          <div class="text-[11px] text-white/40 font-medium">EMSERH · Qualidade</div>
+        </div>
+      </div>
+      <!-- Profile Switcher -->
+      <div class="flex bg-white/[0.06] rounded-md p-0.5">
+        <template x-for="p in ['qualidade','unidade']">
+          <button @click="switchPerfil(p)" class="flex-1 py-1.5 px-2 text-xs font-semibold rounded transition-all"
+            :class="perfil===p ? 'bg-brand text-white' : 'text-white/50 hover:text-white/70'" x-text="p==='qualidade' ? 'Qualidade' : 'Unidade'"></button>
+        </template>
+      </div>
+    </div>
+
+    <!-- Area Selector -->
+    <div class="p-3 border-b border-white/[0.08]">
+      <div class="text-[10px] font-bold text-white/25 tracking-widest uppercase px-1 mb-2">Área / Módulo</div>
+
+      <!-- Visão Geral -->
+      <button @click="selectEspecialidade('visao_geral')"
+        class="w-full flex items-center gap-2 px-2.5 py-2.5 text-[13px] font-semibold rounded-lg transition-all text-left mb-2"
+        :class="especialidadeId==='visao_geral' ? 'bg-gradient-to-r from-brand/20 to-brand/10 text-white border border-brand/30' : 'text-white/60 hover:text-white/80 hover:bg-white/[0.04] border border-transparent'">
+        <span class="w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0"
+          :class="especialidadeId==='visao_geral' ? 'bg-brand/30 text-white' : 'bg-white/[0.08] text-white/50'">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </span>
+        <span>Visão Geral</span>
+      </button>
+
+      <!-- Especialidades -->
+      <div class="mb-2">
+        <div class="text-[10px] font-semibold text-brand/70 tracking-wider uppercase px-2 py-1">Especialidades</div>
+        <template x-for="[key, esp] in especialidadesFiltradas('especialidade')" :key="key">
+          <button @click="selectEspecialidade(key)"
+            class="w-full flex items-center gap-2 px-2.5 py-2 text-[13px] font-medium rounded-lg transition-all text-left mb-0.5"
+            :class="especialidadeId===key ? 'bg-brand/15 text-white' : 'text-white/50 hover:text-white/75 hover:bg-white/[0.04]'">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] flex-shrink-0"
+              :class="especialidadeId===key ? 'bg-brand/25 text-brand' : 'bg-white/[0.06] text-white/40'"
+              x-html="areaIcon(key)"></span>
+            <span x-text="esp.nome" class="truncate"></span>
+          </button>
+        </template>
+      </div>
+
+      <!-- Nucleos e Comissoes -->
+      <div>
+        <div class="text-[10px] font-semibold text-warn/70 tracking-wider uppercase px-2 py-1">Núcleos e Comissões</div>
+        <template x-for="[key, esp] in especialidadesFiltradas('nucleo','comissao')" :key="key">
+          <button @click="selectEspecialidade(key)"
+            class="w-full flex items-center gap-2 px-2.5 py-2 text-[13px] font-medium rounded-lg transition-all text-left mb-0.5"
+            :class="especialidadeId===key ? 'bg-brand/15 text-white' : 'text-white/50 hover:text-white/75 hover:bg-white/[0.04]'">
+            <span class="w-5 h-5 rounded-md flex items-center justify-center text-[10px] flex-shrink-0"
+              :class="especialidadeId===key ? 'bg-brand/25 text-brand' : 'bg-white/[0.06] text-white/40'"
+              x-html="areaIcon(key)"></span>
+            <span x-text="esp.nome" class="truncate"></span>
+          </button>
+        </template>
+      </div>
+    </div>
+
+    <!-- Menu -->
+    <div class="p-2.5 flex-1">
+      <div class="text-[10px] font-bold text-white/25 tracking-widest uppercase px-2.5 py-2" x-text="perfil==='qualidade' ? 'Gestão da Qualidade' : 'Operação da Unidade'"></div>
+      <template x-for="m in menuItems" :key="m.id">
+        <button @click="viewId=m.id" class="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm font-medium rounded-lg transition-all text-left"
+          :class="viewId===m.id ? 'bg-brand/15 text-white border-l-2 border-brand' : 'text-white/55 hover:text-white/80 border-l-2 border-transparent'">
+          <span x-html="icons[m.icon]"></span>
+          <span x-text="m.label"></span>
+        </button>
+      </template>
+    </div>
+
+    <!-- Unit selector -->
+    <div x-show="perfil==='unidade'" class="p-4 pt-3 border-t border-white/[0.08]">
+      <div class="text-[10px] font-bold text-white/25 tracking-widest uppercase mb-2">Unidade</div>
+      <select x-model.number="unidadeSelId" class="w-full py-2 px-2.5 text-[13px] bg-white/[0.06] text-white border border-white/10 rounded-md font-sans outline-none">
+        <template x-for="u in UNIDADES" :key="u.id">
+          <option :value="u.id" x-text="u.nome+' ('+u.municipio+')'" class="text-black"></option>
+        </template>
+      </select>
+    </div>
+  </aside>
+
+  <!-- MAIN CONTENT -->
+  <main class="flex-1 p-8 overflow-y-auto max-h-screen">
+
+    <!-- DASHBOARD -->
+    <div x-show="viewId==='dashboard'" x-cloak>
+
+      <!-- ===== VISAO GERAL ===== -->
+      <template x-if="especialidadeId==='visao_geral'">
+        <div>
+          <div class="flex justify-between items-center mb-6">
+            <div>
+              <h1 class="text-[22px] font-bold text-txt">Visão Geral</h1>
+              <p class="text-sm text-txt-sec mt-1" x-text="perfil==='qualidade' ? 'Indicadores-chave de todas as áreas · Todas as unidades' : 'Indicadores-chave · '+unidadeSel.nome"></p>
+            </div>
+            <div class="flex gap-0.5 bg-surface-alt rounded-lg p-[3px]">
+              <template x-for="p in ['6m','12m','YTD']">
+                <button @click="periodoFiltro=p" class="px-3.5 py-2 text-[13px] font-semibold rounded-md transition-all"
+                  :class="periodoFiltro===p ? 'bg-white text-txt shadow-card' : 'text-txt-sec hover:text-txt'" x-text="p"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Resumo por Área -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+            <template x-for="area in _resumoAreas" :key="area.key">
+              <div class="bg-white rounded-xl border border-bord shadow-card p-5 cursor-pointer hover:shadow-cardHover hover:-translate-y-px transition-all"
+                @click="selectEspecialidade(area.key)">
+                <div class="flex items-center gap-2.5 mb-3">
+                  <div class="w-8 h-8 rounded-lg flex items-center justify-center" :style="'background:'+area.cor+'14'">
+                    <span x-html="areaIcon(area.key)" :style="'color:'+area.cor"></span>
+                  </div>
+                  <div>
+                    <div class="text-[13px] font-bold text-txt" x-text="area.nome"></div>
+                    <div class="text-[11px] text-txt-muted" x-text="area.tipoLabel"></div>
+                  </div>
+                </div>
+                <!-- Mini bar: conformidade -->
+                <div class="flex items-center gap-3 mb-2">
+                  <div class="flex-1 h-2 bg-surface-alt rounded-full overflow-hidden">
+                    <div class="h-full rounded-full transition-all" :style="'width:'+area.pctMeta+'%;background:'+area.corBarra"></div>
+                  </div>
+                  <span class="text-[13px] font-bold font-mono" :style="'color:'+area.corBarra" x-text="area.pctMeta+'%'"></span>
+                </div>
+                <div class="flex justify-between text-[11px] text-txt-muted">
+                  <span x-text="area.metasAtingidas+'/'+area.metasTotal+' metas'"></span>
+                  <span x-text="area.totalInd+' indicadores'"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Indicadores Destaque -->
+          <div class="bg-white rounded-xl border border-bord shadow-card p-6 mb-6">
+            <div class="flex justify-between items-center mb-5">
+              <div>
+                <h3 class="text-[15px] font-bold text-txt">Indicadores em Destaque</h3>
+                <p class="text-[13px] text-txt-muted mt-0.5">Principais indicadores de cada área · <span x-text="_indicadoresDestaque.length+' indicadores'"></span></p>
+              </div>
+              <template x-if="perfil==='qualidade'">
+                <span class="text-[11px] text-txt-muted bg-surface-alt px-2.5 py-1 rounded-md">Configurável em cada área → Configurar</span>
+              </template>
+            </div>
+
+            <!-- Grouped by area -->
+            <template x-for="area in _destaqueAgrupado" :key="area.key">
+              <div class="mb-5 last:mb-0">
+                <div class="flex items-center gap-2 mb-2.5 pb-1.5 border-b border-bord-light">
+                  <span class="w-4 h-4 flex items-center justify-center text-txt-muted" x-html="areaIcon(area.key)"></span>
+                  <span class="text-[12px] font-bold text-txt-sec uppercase tracking-wider" x-text="area.nome"></span>
+                  <span class="text-[11px] text-txt-muted" x-text="'('+area.tipo+')'"></span>
+                </div>
+                <div class="space-y-2">
+                  <template x-for="ind in area.indicadores" :key="ind.id">
+                    <div class="flex items-center gap-4 p-2.5 rounded-lg hover:bg-surface-alt cursor-pointer transition-colors" @click="openModal(ind)">
+                      <div class="flex-1 min-w-0">
+                        <div class="text-[13px] font-semibold text-txt truncate" x-text="ind.nome"></div>
+                      </div>
+                      <div class="w-[160px] flex-shrink-0">
+                        <div class="w-full h-1.5 bg-surface-alt rounded-full overflow-hidden">
+                          <div class="h-full rounded-full" :style="'width:'+Math.min(mockVal(ind),100)+'%;background:'+(ind.meta===null?'#2D5BFF':((ind.polaridade==='menor_melhor'?mockVal(ind)<=ind.meta:mockVal(ind)>=ind.meta)?'#0DAA6D':'#E5453B'))"></div>
+                        </div>
+                      </div>
+                      <div class="w-[60px] text-right flex-shrink-0">
+                        <span class="text-[14px] font-bold font-mono" :style="'color:'+(ind.meta===null?'#2D5BFF':((ind.polaridade==='menor_melhor'?mockVal(ind)<=ind.meta:mockVal(ind)>=ind.meta)?'#0DAA6D':'#E5453B'))" x-text="mockVal(ind)+'%'"></span>
+                      </div>
+                      <div class="w-[70px] flex-shrink-0 text-right">
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold" :class="metaStatus(ind).class" x-text="metaStatus(ind).text"></span>
+                      </div>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Charts: Conformidade por Área + Evolução -->
+          <div class="grid grid-cols-2 gap-4">
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5">Conformidade por Área</h3>
+              <p class="text-[13px] text-txt-muted mb-4">% de metas atingidas em cada área</p>
+              <div class="h-[260px]"><canvas x-ref="chartVisaoBar"></canvas></div>
+            </div>
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5">Status Geral das Metas</h3>
+              <p class="text-[13px] text-txt-muted mb-4">Todos os indicadores com meta</p>
+              <div class="h-[200px]"><canvas x-ref="chartVisaoPie"></canvas></div>
+              <div class="flex justify-center gap-5 mt-3">
+                <div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-ok"></div><span class="text-xs text-txt-sec">Atingida: <strong x-text="_visaoMetasGeral.acima"></strong></span></div>
+                <div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-err"></div><span class="text-xs text-txt-sec">Pendente: <strong x-text="_visaoMetasGeral.abaixo"></strong></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== QUALIDADE DASHBOARD ===== -->
+      <template x-if="perfil==='qualidade' && especialidadeId!=='visao_geral'">
+        <div>
+          <div class="flex justify-between items-center mb-6">
+            <div>
+              <h1 class="text-[22px] font-bold text-txt">Dashboard — <span x-text="espAtual.nome"></span></h1>
+              <p class="text-sm text-txt-sec mt-1">Visão consolidada de todas as unidades</p>
+            </div>
+            <div class="flex gap-0.5 bg-surface-alt rounded-lg p-[3px]">
+              <template x-for="p in ['6m','12m','YTD']">
+                <button @click="periodoFiltro=p" class="px-3.5 py-2 text-[13px] font-semibold rounded-md transition-all"
+                  :class="periodoFiltro===p ? 'bg-white text-txt shadow-card' : 'text-txt-sec hover:text-txt'" x-text="p"></button>
+              </template>
+            </div>
+          </div>
+
+          <!-- Stat Cards Qualidade -->
+          <div class="grid grid-cols-4 gap-4 mb-6">
+            <template x-for="s in dashStatsQualidade" :key="s.label">
+              <div class="bg-white rounded-xl border border-bord shadow-card p-5">
+                <div class="flex justify-between items-start mb-3">
+                  <span class="text-[13px] font-semibold text-txt-sec" x-text="s.label"></span>
+                  <div class="w-9 h-9 rounded-[10px] flex items-center justify-center" :style="'background:'+s.color+'14'">
+                    <span x-html="iconColored(s.icon, s.color)"></span>
+                  </div>
+                </div>
+                <div class="flex items-baseline gap-1">
+                  <span class="text-[28px] font-bold text-txt" x-text="s.value"></span>
+                  <span class="text-sm text-txt-muted font-medium" x-text="s.suffix" x-show="s.suffix"></span>
+                </div>
+                <div class="flex items-center gap-1 mt-2" x-show="s.trend!==undefined">
+                  <span x-html="s.trend>=0 ? icons.arrowUpSm('#0DAA6D') : icons.arrowDownSm('#E5453B')"></span>
+                  <span class="text-[13px] font-semibold" :class="s.trend>=0 ? 'text-ok' : 'text-err'" x-text="Math.abs(s.trend)+'%'"></span>
+                  <span class="text-xs text-txt-muted" x-text="s.trendLabel"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="col-span-2 bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5" x-text="INDICADORES.length>0 ? INDICADORES[0].nome : ''"></h3>
+              <p class="text-[13px] text-txt-muted mb-4" x-text="INDICADORES.length>0 ? 'Meta: '+INDICADORES[0].metaLabel : ''"></p>
+              <div class="h-[260px]"><canvas x-ref="chartEvolucao"></canvas></div>
+            </div>
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5">Status das Metas</h3>
+              <p class="text-[13px] text-txt-muted mb-4">Indicadores com meta definida</p>
+              <div class="h-[200px]"><canvas x-ref="chartPie"></canvas></div>
+              <div class="flex justify-center gap-5 mt-3">
+                <div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-ok"></div><span class="text-xs text-txt-sec">Atingida: <strong x-text="dashMetas.acima"></strong></span></div>
+                <div class="flex items-center gap-1.5"><div class="w-2 h-2 rounded-full bg-err"></div><span class="text-xs text-txt-sec">Pendente: <strong x-text="dashMetas.abaixo"></strong></span></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Bar Chart Comparativo -->
+          <div class="bg-white rounded-xl border border-bord shadow-card p-6 mb-6">
+            <h3 class="text-[15px] font-bold text-txt mb-0.5" x-text="INDICADORES.length>0 ? 'Comparativo por Unidade — '+INDICADORES[0].nome : ''"></h3>
+            <p class="text-[13px] text-txt-muted mb-4" x-text="INDICADORES.length>0 ? 'Meta: '+INDICADORES[0].metaLabel : ''"></p>
+            <div class="h-[220px]"><canvas x-ref="chartComparativo"></canvas></div>
+          </div>
+
+          <!-- Indicators Table -->
+          <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+            <h3 class="text-[15px] font-bold text-txt mb-4">Resumo dos Indicadores</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm">
+                <thead>
+                  <tr class="border-b-2 border-bord">
+                    <th class="text-left px-3 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider">Indicador</th>
+                    <th class="text-left px-3 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider">Categoria</th>
+                    <th class="text-left px-3 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider">Último</th>
+                    <th class="text-left px-3 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider">Meta</th>
+                    <th class="text-left px-3 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <template x-for="ind in INDICADORES" :key="ind.id">
+                    <tr class="border-b border-bord-light hover:bg-surface-alt cursor-pointer transition-colors" @click="openModal(ind)">
+                      <td class="px-3 py-3 font-semibold text-txt max-w-[280px]" x-text="ind.nome"></td>
+                      <td class="px-3 py-3"><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-alt text-txt-sec" x-text="ind.categoria"></span></td>
+                      <td class="px-3 py-3 font-bold font-mono" x-text="mockVal(ind)+'%'"></td>
+                      <td class="px-3 py-3 text-txt-sec text-[13px]" x-text="ind.metaLabel"></td>
+                      <td class="px-3 py-3">
+                        <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                          :class="metaStatus(ind).class" x-text="metaStatus(ind).text"></span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </template>
+
+      <!-- ===== UNIDADE DASHBOARD ===== -->
+      <template x-if="perfil==='unidade' && especialidadeId!=='visao_geral'">
+        <div>
+          <div class="flex justify-between items-center mb-6">
+            <div>
+              <h1 class="text-[22px] font-bold text-txt">Meus Resultados — <span x-text="espAtual.nome"></span></h1>
+              <p class="text-sm text-txt-sec mt-1" x-text="unidadeSel.nome + ' · ' + unidadeSel.municipio"></p>
+            </div>
+            <div class="flex items-center gap-3">
+              <span class="text-xs text-txt-muted">Referência: Março/2026</span>
+              <div class="flex gap-0.5 bg-surface-alt rounded-lg p-[3px]">
+                <template x-for="p in ['6m','12m','YTD']">
+                  <button @click="periodoFiltro=p" class="px-3.5 py-2 text-[13px] font-semibold rounded-md transition-all"
+                    :class="periodoFiltro===p ? 'bg-white text-txt shadow-card' : 'text-txt-sec hover:text-txt'" x-text="p"></button>
+                </template>
+              </div>
+            </div>
+          </div>
+
+          <!-- Stat Cards Unidade: performance-focused -->
+          <div class="grid grid-cols-4 gap-4 mb-6">
+            <template x-for="s in dashStatsUnidade" :key="s.label">
+              <div class="bg-white rounded-xl border border-bord shadow-card p-5">
+                <div class="flex justify-between items-start mb-3">
+                  <span class="text-[13px] font-semibold text-txt-sec" x-text="s.label"></span>
+                  <div class="w-9 h-9 rounded-[10px] flex items-center justify-center" :style="'background:'+s.color+'14'">
+                    <span x-html="iconColored(s.icon, s.color)"></span>
+                  </div>
+                </div>
+                <div class="flex items-baseline gap-1">
+                  <span class="text-[28px] font-bold" :style="'color:'+s.valueColor" x-text="s.value"></span>
+                  <span class="text-sm text-txt-muted font-medium" x-text="s.suffix" x-show="s.suffix"></span>
+                </div>
+                <div class="flex items-center gap-1 mt-2" x-show="s.sub">
+                  <span class="text-[12px] text-txt-muted" x-text="s.sub"></span>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Indicadores Grid: each indicator as a mini card with value + bar -->
+          <div class="bg-white rounded-xl border border-bord shadow-card p-6 mb-6">
+            <div class="flex justify-between items-center mb-5">
+              <div>
+                <h3 class="text-[15px] font-bold text-txt">Desempenho por Indicador</h3>
+                <p class="text-[13px] text-txt-muted mt-0.5">Resultado atual vs meta definida</p>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-txt-muted">
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-ok"></span> Atingida</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-err"></span> Pendente</span>
+                <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-brand"></span> Informativo</span>
+              </div>
+            </div>
+            <div class="space-y-3">
+              <template x-for="ind in INDICADORES" :key="ind.id">
+                <div class="flex items-center gap-4 p-3 rounded-lg hover:bg-surface-alt cursor-pointer transition-colors group" @click="openModal(ind)">
+                  <!-- Name + Category -->
+                  <div class="flex-1 min-w-0">
+                    <div class="text-[13px] font-semibold text-txt truncate group-hover:text-brand transition-colors" x-text="ind.nome"></div>
+                    <div class="text-[11px] text-txt-muted" x-text="ind.categoria"></div>
+                  </div>
+                  <!-- Progress bar -->
+                  <div class="w-[200px] flex-shrink-0">
+                    <div class="w-full h-2 bg-surface-alt rounded-full overflow-hidden">
+                      <div class="h-full rounded-full transition-all"
+                        :style="'width:'+Math.min(mockVal(ind),100)+'%;background:'+(ind.meta===null?'#2D5BFF':((ind.polaridade==='menor_melhor'?mockVal(ind)<=ind.meta:mockVal(ind)>=ind.meta)?'#0DAA6D':'#E5453B'))"></div>
+                    </div>
+                    <div class="flex justify-between mt-0.5">
+                      <span class="text-[10px] text-txt-muted">0%</span>
+                      <template x-if="ind.meta!==null">
+                        <span class="text-[10px] font-semibold" :style="'color:'+(ind.polaridade==='menor_melhor'?mockVal(ind)<=ind.meta:mockVal(ind)>=ind.meta?'#0DAA6D':'#E5453B')" x-text="'Meta: '+ind.metaLabel"></span>
+                      </template>
+                      <span class="text-[10px] text-txt-muted">100%</span>
+                    </div>
+                  </div>
+                  <!-- Value -->
+                  <div class="w-[70px] text-right flex-shrink-0">
+                    <span class="text-[16px] font-bold font-mono" :style="'color:'+(ind.meta===null?'#2D5BFF':((ind.polaridade==='menor_melhor'?mockVal(ind)<=ind.meta:mockVal(ind)>=ind.meta)?'#0DAA6D':'#E5453B'))" x-text="mockVal(ind)+'%'"></span>
+                  </div>
+                  <!-- Status badge -->
+                  <div class="w-[80px] flex-shrink-0 text-right">
+                    <span class="inline-flex px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                      :class="metaStatus(ind).class" x-text="metaStatus(ind).text"></span>
+                  </div>
+                </div>
+              </template>
+            </div>
+          </div>
+
+          <!-- Charts Row: Evolução + Radar -->
+          <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5">Evolução Mensal</h3>
+              <p class="text-[13px] text-txt-muted mb-4">
+                <select x-model="dashUniIndSel" class="bg-transparent text-txt-sec text-[13px] font-medium border-none outline-none cursor-pointer">
+                  <template x-for="(ind,i) in INDICADORES" :key="ind.id">
+                    <option :value="i" x-text="ind.nome"></option>
+                  </template>
+                </select>
+              </p>
+              <div class="h-[240px]"><canvas x-ref="chartEvolucao"></canvas></div>
+            </div>
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <h3 class="text-[15px] font-bold text-txt mb-0.5">Visão Geral das Metas</h3>
+              <p class="text-[13px] text-txt-muted mb-4">Resultado vs Meta por indicador</p>
+              <div class="h-[240px]"><canvas x-ref="chartRadar"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Alertas e Oportunidades -->
+          <div class="grid grid-cols-2 gap-4">
+            <!-- Indicadores Críticos -->
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-err-light flex items-center justify-center">
+                  <svg class="w-4 h-4 text-err" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </div>
+                <div>
+                  <h3 class="text-[14px] font-bold text-txt">Atenção Necessária</h3>
+                  <p class="text-[11px] text-txt-muted">Indicadores abaixo da meta</p>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <template x-for="ind in indAbaixoMeta" :key="ind.id">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-err-light/50 cursor-pointer hover:bg-err-light transition-colors" @click="openModal(ind)">
+                    <div class="flex-1 min-w-0 mr-3">
+                      <div class="text-[12px] font-semibold text-txt truncate" x-text="ind.nome"></div>
+                      <div class="text-[11px] text-err font-mono" x-text="mockVal(ind)+'% (meta: '+ind.metaLabel+')'"></div>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                      <span class="text-[11px] font-bold text-err" x-text="indGapMeta(ind)"></span>
+                      <svg class="w-3 h-3 text-err" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                    </div>
+                  </div>
+                </template>
+                <div x-show="indAbaixoMeta.length===0" class="text-center py-6">
+                  <div class="w-10 h-10 rounded-full bg-ok-light flex items-center justify-center mx-auto mb-2">
+                    <svg class="w-5 h-5 text-ok" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+                  </div>
+                  <p class="text-sm font-semibold text-ok">Todas as metas atingidas!</p>
+                  <p class="text-xs text-txt-muted mt-0.5">Excelente desempenho neste período</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Destaques Positivos -->
+            <div class="bg-white rounded-xl border border-bord shadow-card p-6">
+              <div class="flex items-center gap-2 mb-4">
+                <div class="w-8 h-8 rounded-lg bg-ok-light flex items-center justify-center">
+                  <svg class="w-4 h-4 text-ok" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                </div>
+                <div>
+                  <h3 class="text-[14px] font-bold text-txt">Destaques Positivos</h3>
+                  <p class="text-[11px] text-txt-muted">Indicadores dentro ou acima da meta</p>
+                </div>
+              </div>
+              <div class="space-y-2">
+                <template x-for="ind in indAcimaMeta" :key="ind.id">
+                  <div class="flex items-center justify-between p-2.5 rounded-lg bg-ok-light/50 cursor-pointer hover:bg-ok-light transition-colors" @click="openModal(ind)">
+                    <div class="flex-1 min-w-0 mr-3">
+                      <div class="text-[12px] font-semibold text-txt truncate" x-text="ind.nome"></div>
+                      <div class="text-[11px] text-ok font-mono" x-text="mockVal(ind)+'% (meta: '+ind.metaLabel+')'"></div>
+                    </div>
+                    <div class="flex items-center gap-1 flex-shrink-0">
+                      <svg class="w-3 h-3 text-ok" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="5 12 12 5 19 12"/></svg>
+                      <span class="text-[11px] font-bold text-ok" x-text="indGapMeta(ind)"></span>
+                    </div>
+                  </div>
+                </template>
+                <div x-show="indAcimaMeta.length===0" class="text-center py-6">
+                  <p class="text-sm text-txt-muted">Nenhum indicador com meta atingida</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </template>
+
+    </div>
+
+    <!-- INDICADORES -->
+    <div x-show="viewId==='indicadores'" x-cloak>
+      <div class="mb-6">
+        <h1 class="text-[22px] font-bold text-txt">Indicadores — <span x-text="espAtual.nome"></span></h1>
+        <p class="text-sm text-txt-sec mt-1" x-text="espAtual.descricao"></p>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <template x-for="ind in INDICADORES" :key="ind.id">
+          <div class="bg-white rounded-xl border border-bord shadow-card p-6 cursor-pointer hover:shadow-cardHover hover:-translate-y-px transition-all" @click="openModal(ind)">
+            <div class="flex justify-between items-start mb-3">
+              <div class="flex-1 mr-3">
+                <div class="text-[15px] font-bold text-txt leading-tight" x-text="ind.nome"></div>
+                <div class="text-xs text-txt-muted mt-0.5" x-text="ind.categoria"></div>
+              </div>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold" :class="metaStatus(ind).class" x-text="metaStatus(ind).text"></span>
+            </div>
+            <div class="flex items-baseline gap-1 mb-2">
+              <span class="text-[28px] font-bold text-txt" x-text="mockVal(ind)"></span>
+              <span class="text-sm text-txt-muted">%</span>
+              <span class="text-xs text-txt-muted ml-2" x-text="'Meta: '+ind.metaLabel"></span>
+            </div>
+            <div class="h-[80px]"><canvas :x-ref="'spark_'+ind.id"></canvas></div>
+            <div class="text-[11px] text-txt-muted font-mono mt-1.5" x-text="ind.formula"></div>
+          </div>
+        </template>
+      </div>
+    </div>
+
+    <!-- CONFIGURAR -->
+    <div x-show="viewId==='configurar'" x-cloak>
+      <div class="flex justify-between items-center mb-6">
+        <div>
+          <h1 class="text-[22px] font-bold text-txt">Configurar — <span x-text="espAtual.nome"></span></h1>
+          <p class="text-sm text-txt-sec mt-1">Campos de coleta, indicadores e fórmulas</p>
+        </div>
+      </div>
+
+      <!-- Campos de Coleta -->
+      <div class="bg-white rounded-xl border border-bord shadow-card p-5 mb-6">
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center gap-2">
+            <span x-html="iconColored('info','#2D5BFF')"></span>
+            <span class="text-sm font-bold text-txt">Campos de Coleta Diária</span>
+            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-light text-brand" x-text="CAMPOS.length+' campos'"></span>
+          </div>
+          <button @click="openCampoModal()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Novo Campo
+          </button>
+        </div>
+        <!-- Campos por grupo -->
+        <template x-for="[g, cs] in Object.entries(gruposCampos)" :key="g">
+          <div class="mb-3">
+            <div class="flex items-center gap-2 mb-1.5">
+              <span class="text-xs font-bold text-txt-muted uppercase tracking-wider" x-text="g"></span>
+              <span x-show="g==='Censo Geral'" class="text-[10px] text-warn font-medium px-1.5 py-0.5 bg-warn-light rounded">compartilhado entre áreas</span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              <template x-for="(c, ci) in cs" :key="c.id">
+                <div class="group flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[12px]"
+                  :class="g==='Censo Geral' ? 'bg-warn-light/50 text-warn border border-warn/20' : 'bg-surface-alt text-txt-sec'">
+                  <span x-text="c.nome"></span>
+                  <button x-show="g!=='Censo Geral'" @click="removeCampo(c.id)" class="hidden group-hover:inline-flex w-4 h-4 items-center justify-center rounded hover:bg-err-light text-txt-muted hover:text-err transition-colors ml-0.5" title="Remover campo">
+                    <svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                  </button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+      </div>
+
+      <!-- Indicadores Configurados -->
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-3">
+          <h3 class="text-[15px] font-bold text-txt">Indicadores Configurados</h3>
+          <span class="text-[11px] text-txt-muted flex items-center gap-1">
+            <svg class="w-3 h-3 text-warn" fill="currentColor" stroke="currentColor" stroke-width="1" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            = exibido na Visão Geral
+          </span>
+        </div>
+        <div class="flex gap-2">
+          <button @click="formulaLibOpen=true; formulaLibSearch=''; formulaLibTab='biblioteca'" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-white text-brand border border-brand/30 rounded-lg hover:bg-brand-light transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 016.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 014 19.5v-15A2.5 2.5 0 016.5 2z"/></svg>
+            Biblioteca de Fórmulas
+          </button>
+          <button @click="openCrudModal('add')" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            Novo Indicador
+          </button>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <template x-for="(ind, idx) in INDICADORES" :key="ind.id">
+          <div class="bg-white rounded-xl border border-bord shadow-card p-4 flex items-center justify-between group hover:shadow-cardHover hover:-translate-y-px transition-all">
+            <div class="flex-1 mr-4 cursor-pointer" @click="openModal(ind)">
+              <div class="text-[15px] font-semibold text-txt" x-text="ind.nome"></div>
+              <div class="text-xs text-txt-muted font-mono mt-1" x-text="ind.formula"></div>
+            </div>
+            <div class="flex items-center gap-2 flex-shrink-0">
+              <!-- Destaque toggle -->
+              <button @click="toggleDestaque(idx)" class="w-7 h-7 flex items-center justify-center rounded-md transition-colors"
+                :class="ind.destaque ? 'text-warn bg-warn-light' : 'text-txt-muted hover:text-warn hover:bg-warn-light/50'"
+                :title="ind.destaque ? 'Remover da Visão Geral' : 'Adicionar à Visão Geral'">
+                <svg class="w-4 h-4" :fill="ind.destaque ? 'currentColor' : 'none'" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              </button>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                :class="ind.polaridade==='menor_melhor'?'bg-err-light text-err': ind.polaridade==='maior_melhor'?'bg-ok-light text-ok':'bg-surface-alt text-txt-sec'"
+                x-text="ind.polaridade==='menor_melhor'?'↓ Menor':ind.polaridade==='maior_melhor'?'↑ Maior':'Info'"></span>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-light text-brand" x-text="ind.metaLabel"></span>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-alt text-txt-sec" x-text="ind.categoria"></span>
+              <!-- Edit/Delete -->
+              <button @click="openCrudModal('edit', idx)" class="hidden group-hover:inline-flex w-7 h-7 items-center justify-center rounded-md hover:bg-brand-light text-txt-muted hover:text-brand transition-colors" title="Editar">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 013 3L7 19l-4 1 1-4z"/></svg>
+              </button>
+              <button @click="confirmDeleteIndex=idx; confirmDeleteOpen=true" class="hidden group-hover:inline-flex w-7 h-7 items-center justify-center rounded-md hover:bg-err-light text-txt-muted hover:text-err transition-colors" title="Excluir">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
+              </button>
+            </div>
+          </div>
+        </template>
+        <div x-show="INDICADORES.length===0" class="text-center py-12 text-txt-muted text-sm">
+          Nenhum indicador configurado. Clique em "Novo Indicador" ou use a "Biblioteca de Fórmulas" para começar.
+        </div>
+      </div>
+    </div>
+
+    <!-- ALIMENTAR DADOS -->
+    <div x-show="viewId==='alimentar'" x-cloak>
+      <div class="mb-6">
+        <h1 class="text-[22px] font-bold text-txt">Alimentar Indicadores</h1>
+        <p class="text-sm text-txt-sec mt-1" x-text="unidadeSel.nome+' — '+espAtual.nome"></p>
+      </div>
+
+      <!-- Period Selector -->
+      <div class="bg-white rounded-xl border border-bord shadow-card p-5 mb-5">
+        <div class="flex items-center gap-2 mb-4">
+          <span x-html="iconColored('calendar','#2D5BFF')"></span>
+          <span class="text-[15px] font-bold text-txt">Período de Alimentação</span>
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-light text-brand">Retroativo</span>
+        </div>
+        <div class="flex gap-4 items-end flex-wrap">
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[13px] font-semibold text-txt-sec">Mês/Ano</label>
+            <input type="month" x-model="mesAlimentar" class="px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[13px] font-semibold text-txt-sec">Dia Início</label>
+            <select x-model.number="diaInicio" class="px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none min-w-[80px]">
+              <template x-for="d in diasNoMesArr"><option :value="d" x-text="d"></option></template>
+            </select>
+          </div>
+          <div class="flex flex-col gap-1.5">
+            <label class="text-[13px] font-semibold text-txt-sec">Dia Fim</label>
+            <select x-model.number="diaFim" class="px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none min-w-[80px]">
+              <template x-for="d in diasNoMesArr.filter(d=>d>=diaInicio)"><option :value="d" x-text="d"></option></template>
+            </select>
+          </div>
+          <div class="flex items-center gap-2 px-4 py-2.5 bg-brand-light rounded-lg">
+            <span x-html="iconColored('clock','#2D5BFF')"></span>
+            <span class="text-[13px] font-semibold text-brand" x-text="diasSelecionados.length+' dia'+(diasSelecionados.length>1?'s':'')"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div class="bg-white rounded-xl border border-bord shadow-card p-4 mb-5">
+        <div class="flex justify-between items-center mb-2">
+          <span class="text-sm font-semibold text-txt">Progresso · <span x-text="nomeMes"></span></span>
+          <span class="text-sm font-bold text-brand" x-text="preenchidos+'/'+totalCells"></span>
+        </div>
+        <div class="h-1.5 bg-surface-alt rounded-full overflow-hidden">
+          <div class="h-full rounded-full bg-gradient-to-r from-brand to-[#6C8CFF] transition-all duration-400" :style="'width:'+(totalCells>0?(preenchidos/totalCells)*100:0)+'%'"></div>
+        </div>
+      </div>
+
+      <!-- Accordion Groups -->
+      <template x-for="[grupo, campos] in Object.entries(gruposCampos)" :key="grupo">
+        <div class="bg-white rounded-xl border border-bord shadow-card mb-3 overflow-hidden">
+          <button @click="grupoExpandido = grupoExpandido===grupo ? null : grupo"
+            class="w-full flex justify-between items-center px-5 py-4 transition-colors"
+            :class="grupoExpandido===grupo ? 'bg-brand-light' : 'bg-white hover:bg-surface-alt'">
+            <div class="flex items-center gap-2.5">
+              <span x-html="grupoExpandido===grupo ? icons.chevDown('#2D5BFF') : icons.chevRight('#9CA0B8')"></span>
+              <span class="text-[15px] font-bold" :class="grupoExpandido===grupo ? 'text-brand' : 'text-txt'" x-text="grupo"></span>
+              <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+                :class="grupoExpandido===grupo ? 'bg-brand/10 text-brand' : 'bg-surface-alt text-txt-sec'" x-text="campos.length"></span>
+            </div>
+            <span class="text-xs text-txt-muted" x-text="camposComDados(campos)+'/'+campos.length+' com dados'"></span>
+          </button>
+          <div x-show="grupoExpandido===grupo" x-transition class="overflow-x-auto pb-1">
+            <table class="w-full text-[13px]" :style="'min-width:'+(diasSelecionados.length*56+340)+'px'">
+              <thead>
+                <tr class="border-b-2 border-bord">
+                  <th class="text-left px-4 py-2.5 text-xs font-bold text-txt-muted uppercase tracking-wider sticky left-0 bg-white z-[1] min-w-[320px]">Descrição</th>
+                  <template x-for="d in diasSelecionados">
+                    <th class="text-center px-1 py-2.5 text-xs font-bold text-txt-muted min-w-[52px]" x-text="String(d).padStart(2,'0')"></th>
+                  </template>
+                  <th class="text-center px-3 py-2.5 text-xs font-bold text-brand bg-brand-light min-w-[70px]">TOTAL</th>
+                </tr>
+              </thead>
+              <tbody>
+                <template x-for="(campo, ci) in campos" :key="campo.id">
+                  <tr class="border-b border-bord-light" :class="ci%2===0 ? '' : 'bg-surface-alt/40'">
+                    <td class="px-4 py-2 font-medium text-txt sticky left-0 z-[1] text-[13px] leading-tight" :class="ci%2===0 ? 'bg-white' : 'bg-[#F8F9FC]'" x-text="campo.nome"></td>
+                    <template x-for="d in diasSelecionados">
+                      <td class="px-0.5 py-1 text-center">
+                        <input type="number" min="0" placeholder="–"
+                          :value="dadosGrid[campo.id+':'+d] || ''"
+                          @input="dadosGrid[campo.id+':'+d]=$event.target.value; recalcIndicadores()"
+                          class="w-12 py-1.5 px-0.5 text-center text-[13px] font-mono border border-bord-light rounded bg-surface-alt text-txt outline-none focus:border-brand focus:bg-white transition-colors">
+                      </td>
+                    </template>
+                    <td class="text-center px-3 py-2 font-bold font-mono text-sm bg-brand-light"
+                      :class="totalCampo(campo)>0 || (campo.id==='prescrito_infundido' && mediaCampo(campo)>0) ? 'text-brand' : 'text-txt-muted'"
+                      x-text="campo.id==='prescrito_infundido' ? (mediaCampo(campo)>0 ? mediaCampo(campo).toFixed(1)+'%' : '–') : (totalCampo(campo) || '–')"></td>
+                  </tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
+
+      <!-- Calculated Indicators -->
+      <div x-show="temDados" x-transition class="bg-white rounded-xl border border-bord shadow-card p-6 mt-5 mb-5">
+        <div class="flex items-center gap-2 mb-4">
+          <span x-html="iconColored('chart','#0DAA6D')"></span>
+          <h3 class="text-[15px] font-bold text-txt">Indicadores Calculados</h3>
+          <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ok-light text-ok">Tempo real</span>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <template x-for="ind in indicadoresCalc" :key="ind.id">
+            <div class="p-4 rounded-lg border border-bord-light flex justify-between items-center">
+              <div class="flex-1 mr-3">
+                <div class="text-[13px] font-semibold text-txt leading-tight" x-text="ind.nome"></div>
+                <div class="text-[11px] text-txt-muted font-mono mt-0.5" x-text="ind.formula"></div>
+              </div>
+              <div class="text-right flex-shrink-0">
+                <div class="text-[22px] font-bold font-mono" :style="'color:'+indCalcColor(ind)" x-text="ind.valorCalculado!==null ? ind.valorCalculado+'%' : '–'"></div>
+                <div class="text-[11px] text-txt-muted" x-text="'Meta: '+ind.metaLabel"></div>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+
+      <!-- Save Bar -->
+      <div class="sticky bottom-0 bg-white border-t border-bord py-4 px-5 flex justify-between items-center shadow-[0_-4px_12px_rgba(0,0,0,0.06)] rounded-t-xl">
+        <span class="text-[13px] text-txt-sec" x-text="preenchidos+' campo'+(preenchidos!==1?'s':'')+' · '+nomeMes"></span>
+        <div class="flex gap-2">
+          <button @click="dadosGrid={};recalcIndicadores();showToast('Dados limpos','info')" class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold bg-white text-txt border border-bord rounded-lg hover:bg-surface-alt transition-colors">Limpar</button>
+          <button @click="showToast('Dados de '+nomeMes+' salvos para '+unidadeSel.nome+'!')" :disabled="!temDados"
+            class="inline-flex items-center gap-1.5 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors"
+            :class="temDados ? 'bg-ok text-white hover:bg-ok/90' : 'bg-surface-alt text-txt-muted cursor-not-allowed'">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>
+            Salvar Período
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- MODAL -->
+  <div x-show="modalOpen" x-cloak class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/30 backdrop-blur-sm" @click.self="modalOpen=false">
+    <div class="bg-white rounded-2xl w-[92%] max-w-[720px] max-h-[88vh] overflow-auto shadow-lg modal-anim" @click.stop>
+      <div class="flex justify-between items-center px-6 py-5 border-b border-bord sticky top-0 bg-white z-[2] rounded-t-2xl">
+        <h3 class="text-[17px] font-bold text-txt" x-text="modalInd?.nome"></h3>
+        <button @click="modalOpen=false" class="p-1 rounded-md hover:bg-surface-alt transition-colors">
+          <svg class="w-[18px] h-[18px] text-txt-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-6" x-show="modalInd">
+        <!-- Stats row -->
+        <div class="grid grid-cols-3 gap-3 mb-6">
+          <div class="p-4 rounded-lg bg-surface-alt text-center">
+            <div class="text-xs text-txt-muted mb-1">Último Valor</div>
+            <div class="text-2xl font-bold" :style="'color:'+modalStatusColor" x-text="mockVal(modalInd)+'%'"></div>
+          </div>
+          <div class="p-4 rounded-lg bg-surface-alt text-center">
+            <div class="text-xs text-txt-muted mb-1">Meta</div>
+            <div class="text-2xl font-bold text-txt" x-text="modalInd?.metaLabel"></div>
+          </div>
+          <div class="p-4 rounded-lg text-center" :style="'background:'+modalStatusBg">
+            <div class="text-xs text-txt-muted mb-1">Status</div>
+            <div class="text-base font-bold" :style="'color:'+modalStatusColor" x-text="modalStatusText"></div>
+          </div>
+        </div>
+        <!-- Formula -->
+        <div class="p-3.5 rounded-lg bg-brand-light mb-5">
+          <div class="text-[13px] font-semibold text-brand mb-1">Fórmula de Cálculo</div>
+          <div class="text-sm font-mono text-brand-dark" x-text="modalInd?.formula"></div>
+        </div>
+        <!-- Charts -->
+        <div class="mb-6">
+          <h4 class="text-sm font-bold text-txt mb-3">Evolução Histórica</h4>
+          <div class="h-[200px]"><canvas x-ref="chartModalEvolucao"></canvas></div>
+        </div>
+        <div class="mb-6">
+          <h4 class="text-sm font-bold text-txt mb-3">Comparativo entre Unidades</h4>
+          <div class="h-[180px]"><canvas x-ref="chartModalBar"></canvas></div>
+        </div>
+        <!-- Config details -->
+        <div class="p-4 rounded-lg bg-surface-alt">
+          <h4 class="text-sm font-bold text-txt mb-3">Configuração</h4>
+          <div class="grid grid-cols-2 gap-2 text-[13px]">
+            <template x-for="[k,v] in modalConfig" :key="k">
+              <div class="flex justify-between py-1.5 border-b border-bord-light">
+                <span class="text-txt-muted" x-text="k"></span>
+                <span class="font-semibold text-txt text-right max-w-[60%]" x-text="v"></span>
+              </div>
+            </template>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CRUD MODAL (Add/Edit Indicator) -->
+  <div x-show="crudModalOpen" x-cloak class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/30 backdrop-blur-sm" @click.self="crudModalOpen=false">
+    <div class="bg-white rounded-2xl w-[92%] max-w-[640px] max-h-[90vh] overflow-auto shadow-lg modal-anim" @click.stop>
+      <div class="flex justify-between items-center px-6 py-5 border-b border-bord sticky top-0 bg-white z-[2] rounded-t-2xl">
+        <h3 class="text-[17px] font-bold text-txt" x-text="crudMode==='add' ? 'Novo Indicador' : 'Editar Indicador'"></h3>
+        <button @click="crudModalOpen=false" class="p-1 rounded-md hover:bg-surface-alt transition-colors">
+          <svg class="w-[18px] h-[18px] text-txt-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-6">
+        <!-- Nome -->
+        <div class="mb-4">
+          <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Nome do Indicador *</label>
+          <input type="text" x-model="crudForm.nome" placeholder="Ex: Taxa de triagem na admissão" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+        </div>
+
+        <!-- Formula row -->
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-[13px] font-semibold text-txt-sec">Fórmula de Cálculo *</label>
+            <button @click="formulaLibOpen=true; formulaLibSearch=''; formulaLibTab='biblioteca'" class="text-[11px] font-semibold text-brand hover:text-brand-dark transition-colors">
+              Usar da biblioteca
+            </button>
+          </div>
+          <input type="text" x-model="crudForm.formula" placeholder="Ex: (campo_a / campo_b) × 100" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt font-mono outline-none focus:border-brand transition-colors">
+        </div>
+
+        <!-- Numerador / Denominador -->
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div>
+            <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Campo Numerador *</label>
+            <select x-model="crudForm.numeradorId" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand">
+              <option value="">Selecione...</option>
+              <template x-for="c in CAMPOS" :key="c.id">
+                <option :value="c.id" x-text="c.nome"></option>
+              </template>
+            </select>
+          </div>
+          <div>
+            <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Campo Denominador</label>
+            <select x-model="crudForm.denominadorId" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand">
+              <option value="">Nenhum (média/contagem)</option>
+              <template x-for="c in CAMPOS" :key="c.id">
+                <option :value="c.id" x-text="c.nome"></option>
+              </template>
+            </select>
+          </div>
+        </div>
+
+        <!-- Meta / Polaridade / Tipo -->
+        <div class="grid grid-cols-3 gap-3 mb-4">
+          <div>
+            <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Meta</label>
+            <input type="text" x-model="crudForm.metaLabel" placeholder="Ex: >= 80%, SEM META" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+          </div>
+          <div>
+            <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Polaridade *</label>
+            <select x-model="crudForm.polaridade" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand">
+              <option value="maior_melhor">Maior é melhor</option>
+              <option value="menor_melhor">Menor é melhor</option>
+              <option value="informativo">Informativo</option>
+            </select>
+          </div>
+          <div>
+            <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Tipo Cálculo</label>
+            <select x-model="crudForm.tipo" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand">
+              <option value="taxa">Taxa (num/den × 100)</option>
+              <option value="media">Média diária</option>
+              <option value="divisao_simples">Divisão simples</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Categoria -->
+        <div class="mb-6">
+          <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Categoria</label>
+          <input type="text" x-model="crudForm.categoria" placeholder="Ex: Triagem, Acompanhamento" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <template x-for="cat in categoriasExistentes" :key="cat">
+              <button @click="crudForm.categoria=cat" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
+                :class="crudForm.categoria===cat ? 'bg-brand text-white' : 'bg-surface-alt text-txt-sec hover:bg-brand-light hover:text-brand'" x-text="cat"></button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Preview -->
+        <div x-show="crudForm.nome" class="p-4 rounded-lg bg-surface-alt mb-6">
+          <div class="text-xs font-bold text-txt-muted uppercase tracking-wider mb-2">Preview</div>
+          <div class="text-[15px] font-semibold text-txt" x-text="crudForm.nome"></div>
+          <div class="text-xs text-txt-muted font-mono mt-1" x-text="crudForm.formula || '(fórmula não definida)'"></div>
+          <div class="flex gap-2 mt-2">
+            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold"
+              :class="crudForm.polaridade==='menor_melhor'?'bg-err-light text-err': crudForm.polaridade==='maior_melhor'?'bg-ok-light text-ok':'bg-surface-alt text-txt-sec'"
+              x-text="crudForm.polaridade==='menor_melhor'?'↓ Menor':crudForm.polaridade==='maior_melhor'?'↑ Maior':'Info'"></span>
+            <span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-light text-brand" x-text="crudForm.metaLabel || 'SEM META'"></span>
+            <span x-show="crudForm.categoria" class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold bg-surface-alt text-txt-sec border border-bord-light" x-text="crudForm.categoria"></span>
+          </div>
+        </div>
+
+        <!-- Buttons -->
+        <div class="flex justify-end gap-2">
+          <button @click="crudModalOpen=false" class="px-4 py-2.5 text-sm font-semibold bg-white text-txt border border-bord rounded-lg hover:bg-surface-alt transition-colors">Cancelar</button>
+          <button @click="saveCrudIndicador()" :disabled="!crudForm.nome || !crudForm.numeradorId"
+            class="px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors"
+            :class="crudForm.nome && crudForm.numeradorId ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-surface-alt text-txt-muted cursor-not-allowed'"
+            x-text="crudMode==='add' ? 'Adicionar Indicador' : 'Salvar Alterações'"></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CAMPO MODAL (Add Field) -->
+  <div x-show="campoModalOpen" x-cloak class="fixed inset-0 z-[1000] flex items-center justify-center bg-black/30 backdrop-blur-sm" @click.self="campoModalOpen=false">
+    <div class="bg-white rounded-2xl w-[92%] max-w-[480px] overflow-auto shadow-lg modal-anim" @click.stop>
+      <div class="flex justify-between items-center px-6 py-5 border-b border-bord">
+        <h3 class="text-[17px] font-bold text-txt">Novo Campo de Coleta</h3>
+        <button @click="campoModalOpen=false" class="p-1 rounded-md hover:bg-surface-alt transition-colors">
+          <svg class="w-[18px] h-[18px] text-txt-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-6">
+        <div class="mb-4">
+          <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">ID do Campo *</label>
+          <input type="text" x-model="campoForm.id" placeholder="Ex: taxa_adesao_protocolo" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt font-mono outline-none focus:border-brand transition-colors">
+          <p class="text-[11px] text-txt-muted mt-1">Identificador único, sem espaços ou acentos</p>
+        </div>
+        <div class="mb-4">
+          <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Nome / Descrição *</label>
+          <input type="text" x-model="campoForm.nome" placeholder="Ex: Nº de pacientes que aderiram ao protocolo" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+        </div>
+        <div class="mb-6">
+          <label class="text-[13px] font-semibold text-txt-sec mb-1.5 block">Grupo *</label>
+          <input type="text" x-model="campoForm.grupo" placeholder="Ex: Triagem, Censo, Acompanhamento" class="w-full px-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+          <div class="flex flex-wrap gap-1.5 mt-2">
+            <template x-for="g in Object.keys(gruposCampos)" :key="g">
+              <button @click="campoForm.grupo=g" class="px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors"
+                :class="campoForm.grupo===g ? 'bg-brand text-white' : 'bg-surface-alt text-txt-sec hover:bg-brand-light hover:text-brand'" x-text="g"></button>
+            </template>
+          </div>
+        </div>
+        <div class="flex justify-end gap-2">
+          <button @click="campoModalOpen=false" class="px-4 py-2.5 text-sm font-semibold bg-white text-txt border border-bord rounded-lg hover:bg-surface-alt transition-colors">Cancelar</button>
+          <button @click="saveCampo()" :disabled="!campoForm.id || !campoForm.nome || !campoForm.grupo"
+            class="px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors"
+            :class="campoForm.id && campoForm.nome && campoForm.grupo ? 'bg-brand text-white hover:bg-brand-dark' : 'bg-surface-alt text-txt-muted cursor-not-allowed'">
+            Adicionar Campo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FORMULA LIBRARY MODAL -->
+  <div x-show="formulaLibOpen" x-cloak class="fixed inset-0 z-[1100] flex items-center justify-center bg-black/30 backdrop-blur-sm" @click.self="formulaLibOpen=false">
+    <div class="bg-white rounded-2xl w-[92%] max-w-[780px] max-h-[88vh] overflow-auto shadow-lg modal-anim" @click.stop>
+      <div class="flex justify-between items-center px-6 py-5 border-b border-bord sticky top-0 bg-white z-[2] rounded-t-2xl">
+        <div>
+          <h3 class="text-[17px] font-bold text-txt">Biblioteca de Fórmulas</h3>
+          <p class="text-[13px] text-txt-muted mt-0.5">Fórmulas prontas para usar ou como base</p>
+        </div>
+        <button @click="formulaLibOpen=false" class="p-1 rounded-md hover:bg-surface-alt transition-colors">
+          <svg class="w-[18px] h-[18px] text-txt-muted" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="p-6">
+        <!-- Tabs -->
+        <div class="flex gap-0.5 bg-surface-alt rounded-lg p-[3px] mb-4">
+          <button @click="formulaLibTab='biblioteca'" class="flex-1 px-3.5 py-2 text-[13px] font-semibold rounded-md transition-all"
+            :class="formulaLibTab==='biblioteca' ? 'bg-white text-txt shadow-card' : 'text-txt-sec hover:text-txt'">Fórmulas Base</button>
+          <button @click="formulaLibTab='existentes'" class="flex-1 px-3.5 py-2 text-[13px] font-semibold rounded-md transition-all"
+            :class="formulaLibTab==='existentes' ? 'bg-white text-txt shadow-card' : 'text-txt-sec hover:text-txt'">De Outras Áreas</button>
+        </div>
+
+        <!-- Search -->
+        <div class="relative mb-4">
+          <svg class="w-4 h-4 text-txt-muted absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <input type="text" x-model="formulaLibSearch" placeholder="Buscar fórmula..." class="w-full pl-10 pr-3.5 py-2.5 text-sm border border-bord rounded-lg bg-white text-txt outline-none focus:border-brand transition-colors">
+        </div>
+
+        <!-- Formulas Base Tab -->
+        <div x-show="formulaLibTab==='biblioteca'">
+          <template x-for="cat in formulaLibCategorias" :key="cat.nome">
+            <div class="mb-5">
+              <div class="text-xs font-bold text-txt-muted uppercase tracking-wider mb-2" x-text="cat.nome"></div>
+              <div class="flex flex-col gap-1.5">
+                <template x-for="f in cat.formulas.filter(f => !formulaLibSearch || f.nome.toLowerCase().includes(formulaLibSearch.toLowerCase()) || f.formula.toLowerCase().includes(formulaLibSearch.toLowerCase()))" :key="f.id">
+                  <div class="flex items-center justify-between p-3 rounded-lg border border-bord-light hover:border-brand/30 hover:bg-brand-light/30 transition-all">
+                    <div class="flex-1 mr-3">
+                      <div class="text-[13px] font-semibold text-txt" x-text="f.nome"></div>
+                      <div class="text-[11px] text-txt-muted font-mono mt-0.5" x-text="f.formula"></div>
+                      <div class="flex gap-1.5 mt-1.5">
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          :class="f.polaridade==='menor_melhor'?'bg-err-light text-err': f.polaridade==='maior_melhor'?'bg-ok-light text-ok':'bg-surface-alt text-txt-sec'"
+                          x-text="f.polaridade==='menor_melhor'?'↓ Menor':f.polaridade==='maior_melhor'?'↑ Maior':'Info'"></span>
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-light text-brand" x-text="f.metaLabel"></span>
+                      </div>
+                    </div>
+                    <button @click="useFormulaFromLib(f)" class="px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors flex-shrink-0">
+                      Usar
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+
+        <!-- Existing Formulas Tab -->
+        <div x-show="formulaLibTab==='existentes'">
+          <template x-for="[espKey, esp] in Object.entries(ESPECIALIDADES).filter(([k]) => k !== especialidadeId)" :key="espKey">
+            <div class="mb-5">
+              <div class="text-xs font-bold text-txt-muted uppercase tracking-wider mb-2" x-text="esp.nome"></div>
+              <div class="flex flex-col gap-1.5">
+                <template x-for="ind in (esp.INDICADORES||[]).filter(i => !formulaLibSearch || i.nome.toLowerCase().includes(formulaLibSearch.toLowerCase()) || i.formula.toLowerCase().includes(formulaLibSearch.toLowerCase()))" :key="ind.id">
+                  <div class="flex items-center justify-between p-3 rounded-lg border border-bord-light hover:border-brand/30 hover:bg-brand-light/30 transition-all">
+                    <div class="flex-1 mr-3">
+                      <div class="text-[13px] font-semibold text-txt" x-text="ind.nome"></div>
+                      <div class="text-[11px] text-txt-muted font-mono mt-0.5" x-text="ind.formula"></div>
+                      <div class="flex gap-1.5 mt-1.5">
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          :class="ind.polaridade==='menor_melhor'?'bg-err-light text-err': ind.polaridade==='maior_melhor'?'bg-ok-light text-ok':'bg-surface-alt text-txt-sec'"
+                          x-text="ind.polaridade==='menor_melhor'?'↓ Menor':ind.polaridade==='maior_melhor'?'↑ Maior':'Info'"></span>
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-brand-light text-brand" x-text="ind.metaLabel"></span>
+                        <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold bg-surface-alt text-txt-sec" x-text="ind.categoria"></span>
+                      </div>
+                    </div>
+                    <button @click="useExistingFormula(ind)" class="px-3 py-1.5 text-xs font-semibold bg-brand text-white rounded-lg hover:bg-brand-dark transition-colors flex-shrink-0">
+                      Copiar
+                    </button>
+                  </div>
+                </template>
+              </div>
+            </div>
+          </template>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONFIRM DELETE DIALOG -->
+  <div x-show="confirmDeleteOpen" x-cloak class="fixed inset-0 z-[1200] flex items-center justify-center bg-black/30 backdrop-blur-sm" @click.self="confirmDeleteOpen=false">
+    <div class="bg-white rounded-2xl w-[92%] max-w-[400px] shadow-lg modal-anim" @click.stop>
+      <div class="p-6 text-center">
+        <div class="w-12 h-12 rounded-full bg-err-light flex items-center justify-center mx-auto mb-4">
+          <svg class="w-6 h-6 text-err" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+        </div>
+        <h3 class="text-[17px] font-bold text-txt mb-2">Excluir Indicador?</h3>
+        <p class="text-sm text-txt-sec mb-1" x-text="confirmDeleteIndex>=0 && INDICADORES[confirmDeleteIndex] ? INDICADORES[confirmDeleteIndex].nome : ''"></p>
+        <p class="text-xs text-txt-muted mb-6">Esta ação não pode ser desfeita.</p>
+        <div class="flex justify-center gap-2">
+          <button @click="confirmDeleteOpen=false" class="px-4 py-2.5 text-sm font-semibold bg-white text-txt border border-bord rounded-lg hover:bg-surface-alt transition-colors">Cancelar</button>
+          <button @click="deleteIndicador()" class="px-4 py-2.5 text-sm font-semibold bg-err text-white rounded-lg hover:bg-err/90 transition-colors">Excluir</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div x-show="toastShow" x-cloak x-transition
+    class="fixed bottom-6 right-6 z-[2000] bg-sidebar text-white px-5 py-3 rounded-lg text-sm font-medium shadow-lg flex items-center gap-2 toast-anim">
+    <div class="w-2 h-2 rounded-full" :class="toastType==='success'?'bg-ok':toastType==='error'?'bg-err':'bg-brand'"></div>
+    <span x-text="toastMsg"></span>
+  </div>
+
+</div>
+
+</body>
+</html>
